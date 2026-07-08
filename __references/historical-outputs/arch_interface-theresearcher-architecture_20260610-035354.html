@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Researcher — Architecture Diagram</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'JetBrains Mono', monospace; background: #020617; min-height: 100vh; padding: 2rem; color: white; }
+    .container { max-width: 1280px; margin: 0 auto; }
+    .header { margin-bottom: 2rem; }
+    .header-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
+    .pulse-dot { width: 12px; height: 12px; background: #22d3ee; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }
+    .subtitle { color: #94a3b8; font-size: 0.875rem; margin-left: 1.75rem; }
+    .diagram-container { background: rgba(15, 23, 42, 0.5); border-radius: 1rem; border: 1px solid #1e293b; padding: 1.5rem; overflow-x: auto; }
+    svg { width: 100%; min-width: 980px; display: block; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 2rem; }
+    .card { background: rgba(15, 23, 42, 0.5); border-radius: 0.75rem; border: 1px solid #1e293b; padding: 1.25rem; }
+    .card-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .card-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .card-dot.cyan { background: #22d3ee; } .card-dot.emerald { background: #34d399; } .card-dot.violet { background: #a78bfa; }
+    .card-dot.amber { background: #fbbf24; } .card-dot.rose { background: #fb7185; } .card-dot.orange { background: #fb923c; }
+    .card h3 { font-size: 0.875rem; font-weight: 600; }
+    .card ul { list-style: none; color: #94a3b8; font-size: 0.75rem; }
+    .card li { margin-bottom: 0.375rem; }
+    .footer { text-align: center; margin-top: 1.5rem; color: #475569; font-size: 0.75rem; }
+    .toolbar { display: flex; gap: 0.5rem; margin-left: auto; flex-shrink: 0; align-items: center; }
+    .toolbar-toggle { background: transparent; border: none; color: #475569; cursor: pointer; font-size: 1.25rem; line-height: 1; padding: 0.25rem 0.5rem; border-radius: 0.375rem; transition: color 0.2s, background 0.2s; }
+    .toolbar-toggle:hover { color: #94a3b8; background: rgba(30, 41, 59, 0.5); }
+    .toolbar-actions { display: none; gap: 0.5rem; }
+    .toolbar.expanded .toolbar-actions { display: flex; }
+    .toolbar-actions button { background: rgba(30, 41, 59, 0.8); border: 1px solid #334155; color: #94a3b8; padding: 0.375rem 0.75rem; border-radius: 0.375rem; font-family: inherit; font-size: 0.75rem; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+    .toolbar-actions button:hover { background: rgba(51, 65, 85, 0.8); color: white; border-color: #475569; }
+    @media print { body { background: #020617; padding: 1rem; } .toolbar { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>The Researcher — End-to-End Architecture</h1>
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button onclick="copyAsImage(this)">📋 Copy</button>
+            <button onclick="downloadPNG(this)">🖼️ PNG</button>
+            <button onclick="downloadPDF(this)">📄 PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')" title="Export options" aria-label="Export options">⋯</button>
+        </div>
+      </div>
+      <p class="subtitle">interface-TheResearcher · containerized cross-model dynamic-workflow research engine · 48/Claude plans · 55/Codex does leaf research</p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 940">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#64748b" /></marker>
+          <marker id="arrowcyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee" /></marker>
+          <marker id="arrowemerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399" /></marker>
+          <marker id="arroworange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fb923c" /></marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        <!-- ============ TITLE BANDS ============ -->
+        <text x="95"  y="28" fill="#94a3b8" font-size="11" font-weight="700" text-anchor="middle">HOST (Windows + GitBash)</text>
+        <text x="560" y="28" fill="#fbbf24" font-size="11" font-weight="700" text-anchor="middle">REMOTE CONTAINER — Beyonce (Docker Desktop · desktop-linux engine)</text>
+
+        <!-- ============ ARROWS (drawn first, behind boxes) ============ -->
+        <!-- user -> skill -->
+        <line x1="95" y1="118" x2="95" y2="158" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowcyan)"/>
+        <!-- skill -> container (SSH) : from host skill right edge into container boundary -->
+        <line x1="160" y1="250" x2="225" y2="250" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowcyan)"/>
+        <text x="192" y="232" fill="#94a3b8" font-size="8" text-anchor="middle">SSH</text>
+        <text x="192" y="244" fill="#64748b" font-size="7" text-anchor="middle">"docker -c</text>
+        <text x="192" y="253" fill="#64748b" font-size="7" text-anchor="middle">desktop-linux"</text>
+
+        <!-- sudo bridge: researcher orchestrator -> sidecar (rose dashed, upward on the far-left lane) -->
+        <line x1="455" y1="505" x2="455" y2="366" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="5,5" marker-end="url(#arrowhead)"/>
+        <text x="540" y="392" fill="#fb7185" font-size="8" text-anchor="middle">scoped sudo</text>
+        <text x="540" y="402" fill="#fb7185" font-size="8" text-anchor="middle">→ sidecar.sh</text>
+        <!-- sidecar -> 48 pane (paste ENGINE-REQUEST) : dedicated left lane, clear of boxes -->
+        <line x1="250" y1="365" x2="250" y2="476" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#arrowhead)"/>
+        <text x="218" y="416" fill="#fb7185" font-size="7" text-anchor="middle">paste</text>
+        <text x="218" y="426" fill="#fb7185" font-size="7" text-anchor="middle">ENGINE-</text>
+        <text x="218" y="436" fill="#fb7185" font-size="7" text-anchor="middle">REQUEST</text>
+        <!-- 48 pane -> orchestrator done-N sentinel -->
+        <line x1="360" y1="520" x2="403" y2="540" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="2,3" marker-end="url(#arrowhead)"/>
+        <text x="382" y="516" fill="#64748b" font-size="7" text-anchor="middle">done-N</text>
+
+        <!-- orchestrator loop internal arrows -->
+        <line x1="500" y1="560" x2="560" y2="560" stroke="#34d399" stroke-width="1.3" marker-end="url(#arrowemerald)"/>
+        <line x1="560" y1="620" x2="500" y2="620" stroke="#34d399" stroke-width="1.3" marker-end="url(#arrowemerald)"/>
+        <text x="530" y="554" fill="#64748b" font-size="7" text-anchor="middle">dispatch</text>
+        <text x="530" y="636" fill="#64748b" font-size="7" text-anchor="middle">replan</text>
+
+        <!-- orchestrator -> codex workers -->
+        <line x1="640" y1="505" x2="640" y2="478" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowemerald)"/>
+        <text x="690" y="495" fill="#64748b" font-size="7" text-anchor="middle">codex exec (cap=3)</text>
+
+        <!-- worker + 48 egress -> proxy (everything funnels to the proxy) -->
+        <line x1="820" y1="450" x2="880" y2="450" stroke="#fb923c" stroke-width="1.5" marker-end="url(#arroworange)"/>
+        <line x1="700" y1="640" x2="905" y2="640" stroke="#fb923c" stroke-width="1.2" marker-end="url(#arroworange)"/>
+        <line x1="925" y1="470" x2="925" y2="620" stroke="#fb923c" stroke-width="1.2"/>
+        <text x="862" y="442" fill="#fb923c" font-size="7" text-anchor="middle">HTTPS_PROXY</text>
+
+        <!-- proxy -> external -->
+        <line x1="925" y1="200" x2="925" y2="430" stroke="#fb923c" stroke-width="1.2" marker-end="url(#arroworange)"/>
+        <text x="940" y="320" fill="#fb923c" font-size="7" text-anchor="middle">CONNECT:443</text>
+
+        <!-- orchestrator -> output volume -->
+        <line x1="560" y1="710" x2="560" y2="752" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="610" y="735" fill="#64748b" font-size="7" text-anchor="middle">report.md</text>
+
+        <!-- ============ HOST COLUMN ============ -->
+        <!-- user -->
+        <rect x="40" y="70" width="110" height="48" rx="6" fill="#0f172a"/>
+        <rect x="40" y="70" width="110" height="48" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="95" y="90" fill="white" font-size="11" font-weight="600" text-anchor="middle">User</text>
+        <text x="95" y="106" fill="#94a3b8" font-size="8" text-anchor="middle">"research X"</text>
+
+        <!-- host skill -->
+        <rect x="40" y="158" width="110" height="120" rx="6" fill="#0f172a"/>
+        <rect x="40" y="158" width="110" height="120" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="95" y="178" fill="white" font-size="11" font-weight="600" text-anchor="middle">Host Skill</text>
+        <text x="95" y="193" fill="#94a3b8" font-size="8" text-anchor="middle">SKILL.md +</text>
+        <text x="95" y="204" fill="#94a3b8" font-size="8" text-anchor="middle">researcher.sh</text>
+        <text x="95" y="222" fill="#22d3ee" font-size="8" text-anchor="middle">preflight</text>
+        <text x="95" y="234" fill="#22d3ee" font-size="8" text-anchor="middle">launch · poll</text>
+        <text x="95" y="246" fill="#22d3ee" font-size="8" text-anchor="middle">watch</text>
+        <text x="95" y="258" fill="#22d3ee" font-size="8" text-anchor="middle">collect</text>
+        <text x="95" y="272" fill="#64748b" font-size="7" text-anchor="middle">(48-Host / Fable)</text>
+
+        <!-- ============ CONTAINER BOUNDARY ============ -->
+        <rect x="170" y="40" width="810" height="700" rx="12" fill="rgba(251, 191, 36, 0.04)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="8,4"/>
+
+        <!-- ===== supervisor trust layer (security group) ===== -->
+        <rect x="195" y="285" width="430" height="90" rx="8" fill="transparent" stroke="#fb7185" stroke-width="1" stroke-dasharray="4,4"/>
+        <text x="205" y="300" fill="#fb7185" font-size="8" font-weight="600">TRUST LAYER 1 — supervisor (trusted)</text>
+
+        <!-- sidecar broker -->
+        <rect x="210" y="310" width="170" height="55" rx="6" fill="#0f172a"/>
+        <rect x="210" y="310" width="170" height="55" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="295" y="330" fill="white" font-size="11" font-weight="600" text-anchor="middle">sidecar.sh broker</text>
+        <text x="295" y="344" fill="#94a3b8" font-size="8" text-anchor="middle">owns /run/ctrl tmpfs</text>
+        <text x="295" y="356" fill="#94a3b8" font-size="8" text-anchor="middle">nonce registry · pane-lock</text>
+
+        <!-- tmux pane main + 48 -->
+        <rect x="400" y="310" width="210" height="55" rx="6" fill="#0f172a"/>
+        <rect x="400" y="310" width="210" height="55" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="505" y="330" fill="white" font-size="11" font-weight="600" text-anchor="middle">tmux pane "main"</text>
+        <text x="505" y="344" fill="#94a3b8" font-size="8" text-anchor="middle">supervisor-owned tmux server</text>
+        <text x="505" y="356" fill="#94a3b8" font-size="8" text-anchor="middle">(TMUX_TMPDIR=/run/ctrl)</text>
+
+        <!-- ===== researcher trust layer (security group) ===== -->
+        <rect x="195" y="412" width="640" height="320" rx="8" fill="transparent" stroke="#fb7185" stroke-width="1" stroke-dasharray="4,4"/>
+        <text x="205" y="428" fill="#fb7185" font-size="8" font-weight="600">TRUST LAYER 2 — researcher (UNTRUSTED) · internal:true net (no direct egress)</text>
+
+        <!-- 48 PTY pane node -->
+        <rect x="210" y="476" width="150" height="64" rx="6" fill="#0f172a"/>
+        <rect x="210" y="476" width="150" height="64" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="285" y="498" fill="white" font-size="11" font-weight="600" text-anchor="middle">48 / Claude-Opus</text>
+        <text x="285" y="513" fill="#94a3b8" font-size="8" text-anchor="middle">interactive PTY · Max sub</text>
+        <text x="285" y="525" fill="#94a3b8" font-size="8" text-anchor="middle">planner · replanner</text>
+        <text x="285" y="536" fill="#22d3ee" font-size="8" text-anchor="middle">synthesizer</text>
+
+        <!-- orchestrator engine (the loop) -->
+        <rect x="405" y="505" width="200" height="200" rx="6" fill="#0f172a"/>
+        <rect x="405" y="505" width="200" height="200" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="505" y="525" fill="white" font-size="11" font-weight="600" text-anchor="middle">Python Orchestrator</text>
+        <text x="505" y="538" fill="#64748b" font-size="8" text-anchor="middle">(non-LLM control loop)</text>
+        <text x="505" y="560" fill="#34d399" font-size="9" text-anchor="middle">plan</text>
+        <text x="505" y="578" fill="#34d399" font-size="9" text-anchor="middle">execute_stage</text>
+        <text x="505" y="589" fill="#94a3b8" font-size="7" text-anchor="middle">Kahn waves · concurrent</text>
+        <text x="505" y="606" fill="#34d399" font-size="9" text-anchor="middle">compress → replan</text>
+        <text x="505" y="617" fill="#94a3b8" font-size="7" text-anchor="middle">immutable-prefix · anti-stale</text>
+        <text x="505" y="634" fill="#fb7185" font-size="9" text-anchor="middle">adversarial gate</text>
+        <text x="505" y="645" fill="#94a3b8" font-size="7" text-anchor="middle">prune · block · re-plan</text>
+        <text x="505" y="662" fill="#34d399" font-size="9" text-anchor="middle">synthesize</text>
+        <text x="505" y="684" fill="#a78bfa" font-size="8" text-anchor="middle">journal.jsonl</text>
+        <text x="505" y="695" fill="#94a3b8" font-size="7" text-anchor="middle">append-only · fsync</text>
+
+        <!-- codex workers -->
+        <rect x="650" y="505" width="170" height="64" rx="6" fill="#0f172a"/>
+        <rect x="650" y="505" width="170" height="64" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="735" y="527" fill="white" font-size="11" font-weight="600" text-anchor="middle">55 / Codex GPT-5.5</text>
+        <text x="735" y="542" fill="#94a3b8" font-size="8" text-anchor="middle">headless codex exec</text>
+        <text x="735" y="554" fill="#94a3b8" font-size="8" text-anchor="middle">leaf research workers</text>
+        <text x="735" y="565" fill="#34d399" font-size="8" text-anchor="middle">ChatGPT sub</text>
+
+        <!-- output volume -->
+        <rect x="430" y="752" width="260" height="55" rx="6" fill="#0f172a"/>
+        <rect x="430" y="752" width="260" height="55" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="560" y="773" fill="white" font-size="11" font-weight="600" text-anchor="middle">/workspace/output volume</text>
+        <text x="560" y="788" fill="#94a3b8" font-size="8" text-anchor="middle">report.md (cited) +</text>
+        <text x="560" y="799" fill="#94a3b8" font-size="8" text-anchor="middle">report.status.json</text>
+
+        <!-- egress proxy (orange, inside container but on the egress edge) -->
+        <rect x="880" y="430" width="90" height="90" rx="6" fill="#0f172a"/>
+        <rect x="880" y="430" width="90" height="90" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="925" y="452" fill="white" font-size="10" font-weight="600" text-anchor="middle">egress</text>
+        <text x="925" y="465" fill="white" font-size="10" font-weight="600" text-anchor="middle">proxy</text>
+        <text x="925" y="480" fill="#94a3b8" font-size="7" text-anchor="middle">tinyproxy</text>
+        <text x="925" y="492" fill="#94a3b8" font-size="7" text-anchor="middle">deny-by-</text>
+        <text x="925" y="502" fill="#94a3b8" font-size="7" text-anchor="middle">default</text>
+        <text x="925" y="514" fill="#fb923c" font-size="7" text-anchor="middle">allow-list</text>
+
+        <!-- ============ EXTERNAL SERVICES (top-right, outside container) ============ -->
+        <rect x="855" y="70" width="130" height="120" rx="6" fill="#0f172a"/>
+        <rect x="855" y="70" width="130" height="120" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="920" y="90" fill="white" font-size="10" font-weight="600" text-anchor="middle">External APIs</text>
+        <text x="920" y="105" fill="#64748b" font-size="7" text-anchor="middle">(allow-listed only)</text>
+        <text x="920" y="122" fill="#94a3b8" font-size="8" text-anchor="middle">anthropic · claude.ai</text>
+        <text x="920" y="136" fill="#94a3b8" font-size="8" text-anchor="middle">chatgpt · openai</text>
+        <text x="920" y="150" fill="#94a3b8" font-size="8" text-anchor="middle">crossref · openalex</text>
+        <text x="920" y="164" fill="#94a3b8" font-size="8" text-anchor="middle">github</text>
+        <text x="920" y="182" fill="#fb7185" font-size="7" text-anchor="middle">all else REFUSED + logged</text>
+
+        <!-- ============ LEGEND (below container boundary, y>740) ============ -->
+        <text x="40" y="772" fill="white" font-size="10" font-weight="600">Legend</text>
+        <rect x="40" y="784" width="16" height="10" rx="2" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1"/>
+        <text x="62" y="792" fill="#94a3b8" font-size="8">Claude / host (cyan)</text>
+        <rect x="40" y="800" width="16" height="10" rx="2" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1"/>
+        <text x="62" y="808" fill="#94a3b8" font-size="8">engine / Codex (emerald)</text>
+        <rect x="40" y="816" width="16" height="10" rx="2" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1"/>
+        <text x="62" y="824" fill="#94a3b8" font-size="8">trusted / supervisor (rose)</text>
+        <rect x="200" y="816" width="16" height="10" rx="2" fill="transparent" stroke="#fb7185" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="222" y="824" fill="#94a3b8" font-size="8">trust boundary</text>
+        <rect x="200" y="784" width="16" height="10" rx="2" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1"/>
+        <text x="222" y="792" fill="#94a3b8" font-size="8">egress proxy (orange)</text>
+        <rect x="200" y="800" width="16" height="10" rx="2" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1"/>
+        <text x="222" y="808" fill="#94a3b8" font-size="8">output / state (violet)</text>
+        <line x1="360" y1="789" x2="376" y2="789" stroke="#fb7185" stroke-width="1.2" stroke-dasharray="3,3"/>
+        <text x="382" y="792" fill="#94a3b8" font-size="8">sudo bridge / sentinel</text>
+        <rect x="360" y="800" width="16" height="10" rx="2" fill="rgba(251, 191, 36, 0.08)" stroke="#fbbf24" stroke-width="1" stroke-dasharray="6,3"/>
+        <text x="382" y="808" fill="#94a3b8" font-size="8">container boundary</text>
+      </svg>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-header"><div class="card-dot rose"></div><h3>3-Layer Trust Split</h3></div>
+        <ul>
+          <li>• supervisor: owns /run/ctrl, sidecar.sh, tmux pane "main"</li>
+          <li>• researcher (untrusted): orchestrator + codex workers</li>
+          <li>• scoped sudo bridge is the only path between them</li>
+          <li>• researcher on internal:true net — no direct egress</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot emerald"></div><h3>Control Loop</h3></div>
+        <ul>
+          <li>• plan → execute_stage (Kahn waves, per-model cap)</li>
+          <li>• compress → replan (immutable-prefix + anti-staleness)</li>
+          <li>• adversarial-verify gate: prune / block / re-plan</li>
+          <li>• synthesize → cited report; journal.jsonl is truth</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot amber"></div><h3>Cross-Model Cost Model</h3></div>
+        <ul>
+          <li>• 48/Claude orchestrates in a PTY on the Max sub</li>
+          <li>• 55/Codex does heavy leaf research on ChatGPT sub</li>
+          <li>• keeps heavy reasoning OFF the Max-200 quota</li>
+          <li>• egress: deny-by-default proxy, allow-list only</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="footer">
+      interface-TheResearcher @ master 4b0c029 • host skill drives a remote container over SSH • 48 plans / 55 researches • diagram generated 2026-06-10
+    </p>
+  </div>
+
+  <script>
+    async function copyAsImage(btn) {
+      const orig = btn.textContent;
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        btn.textContent = '✓ Copied!';
+      } catch (e) { btn.textContent = '✗ Failed'; }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+    async function downloadPNG(btn) {
+      const orig = btn.textContent; btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const link = document.createElement('a'); link.download = 'diagram.png'; link.href = canvas.toDataURL('image/png'); link.click();
+        btn.textContent = '✓ Done!';
+      } catch (e) { btn.textContent = '✗ Failed'; }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+    async function downloadPDF(btn) {
+      const orig = btn.textContent; btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({ orientation, unit: 'px', format: [canvas.width, canvas.height], hotfixes: ['px_scaling'] });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height); pdf.save('diagram.pdf');
+        btn.textContent = '✓ Done!';
+      } catch (e) { btn.textContent = '✗ Failed'; }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+  </script>
+</body>
+</html>

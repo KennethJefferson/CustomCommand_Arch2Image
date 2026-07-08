@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mutual-funds-x-diffusion Architecture Diagram</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: #020617;
+      min-height: 100vh;
+      padding: 2rem;
+      color: white;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .header {
+      margin-bottom: 2rem;
+    }
+
+    .header-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .pulse-dot {
+      width: 12px;
+      height: 12px;
+      background: #fb923c;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .subtitle {
+      color: #94a3b8;
+      font-size: 0.875rem;
+      margin-left: 1.75rem;
+    }
+
+    .diagram-container {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 1rem;
+      border: 1px solid #1e293b;
+      padding: 1.5rem;
+      overflow-x: auto;
+    }
+
+    svg {
+      width: 100%;
+      min-width: 900px;
+      display: block;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .card {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 0.75rem;
+      border: 1px solid #1e293b;
+      padding: 1.25rem;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .card-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .card-dot.cyan { background: #22d3ee; }
+    .card-dot.emerald { background: #34d399; }
+    .card-dot.violet { background: #a78bfa; }
+    .card-dot.amber { background: #fbbf24; }
+    .card-dot.rose { background: #fb7185; }
+    .card-dot.orange { background: #fb923c; }
+
+    .card h3 {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .card ul {
+      list-style: none;
+      color: #94a3b8;
+      font-size: 0.75rem;
+    }
+
+    .card li {
+      margin-bottom: 0.375rem;
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 1.5rem;
+      color: #475569;
+      font-size: 0.75rem;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 0.5rem;
+      margin-left: auto;
+      flex-shrink: 0;
+      align-items: center;
+    }
+    .toolbar-toggle {
+      background: transparent;
+      border: none;
+      color: #475569;
+      cursor: pointer;
+      font-size: 1.25rem;
+      line-height: 1;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.375rem;
+      transition: color 0.2s, background 0.2s;
+    }
+    .toolbar-toggle:hover { color: #94a3b8; background: rgba(30, 41, 59, 0.5); }
+    .toolbar-actions {
+      display: none;
+      gap: 0.5rem;
+    }
+    .toolbar.expanded .toolbar-actions { display: flex; }
+    .toolbar-actions button {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid #334155;
+      color: #94a3b8;
+      padding: 0.375rem 0.75rem;
+      border-radius: 0.375rem;
+      font-family: inherit;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .toolbar-actions button:hover {
+      background: rgba(51, 65, 85, 0.8);
+      color: white;
+      border-color: #475569;
+    }
+
+    @media print {
+      body { background: #020617; padding: 1rem; }
+      .toolbar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <!-- Header -->
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>mutual-funds-x-diffusion — NoiseFund (A2A, stress test)</h1>
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button onclick="copyAsImage(this)">📋 Copy</button>
+            <button onclick="downloadPNG(this)">🖼️ PNG</button>
+            <button onclick="downloadPDF(this)">📄 PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')" title="Export options" aria-label="Export options">⋯</button>
+        </div>
+      </div>
+      <p class="subtitle">tree(3)·2D Game 04 — DELIBERATE absurd combo; oh-my-pi ×2 · verdict: STRAINED (harness correctly did NOT rubber-stamp)</p>
+    </div>
+
+    <!-- Main Diagram -->
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 980">
+        <!-- Definitions -->
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+          </marker>
+          <marker id="arrowhead-orange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#fb923c" />
+          </marker>
+          <marker id="arrowhead-emerald" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#34d399" />
+          </marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+
+        <!-- Background Grid -->
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        <!-- =================================================================
+             ARROWS (drawn first, behind boxes)
+             ================================================================= -->
+
+        <!-- user -> Quant -->
+        <line x1="170" y1="225" x2="238" y2="225" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="204" y="218" fill="#94a3b8" font-size="9" text-anchor="middle">query</text>
+
+        <!-- Quant -> A2A bus (down) -->
+        <line x1="360" y1="298" x2="360" y2="358" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrowhead-orange)"/>
+        <!-- Quant -> IrcBus (down, solid, the real one) -->
+        <line x1="430" y1="298" x2="565" y2="358" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+
+        <!-- A2A bus -> Narrator -->
+        <line x1="360" y1="408" x2="360" y2="475" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrowhead-orange)"/>
+        <!-- IrcBus -> Narrator (real path back up-left) -->
+        <line x1="560" y1="408" x2="430" y2="475" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead-emerald)"/>
+
+        <!-- Narrator -> displayed result (down) -->
+        <line x1="360" y1="555" x2="360" y2="622" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="375" y="592" fill="#94a3b8" font-size="9" text-anchor="start">prose</text>
+
+        <!-- crossover cosmetic edge: Course B -> Narrator -->
+        <line x1="760" y1="520" x2="475" y2="520" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="3,5" marker-end="url(#arrowhead)"/>
+        <text x="615" y="512" fill="#fbbf24" font-size="9" text-anchor="middle">"label, not a mechanic"</text>
+
+        <!-- =================================================================
+             COMPONENTS
+             ================================================================= -->
+
+        <!-- user (external) -->
+        <rect x="60" y="200" width="100" height="50" rx="6" fill="#0f172a"/>
+        <rect x="60" y="200" width="100" height="50" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="110" y="222" fill="white" font-size="11" font-weight="600" text-anchor="middle">user</text>
+        <text x="110" y="238" fill="#94a3b8" font-size="9" text-anchor="middle">asks a question</text>
+
+        <!-- Quant: omp-orchestrator (backend/emerald) -->
+        <rect x="240" y="180" width="250" height="118" rx="6" fill="#0f172a"/>
+        <rect x="240" y="180" width="250" height="118" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="365" y="202" fill="white" font-size="12" font-weight="600" text-anchor="middle">omp-orchestrator — "Quant"</text>
+        <text x="365" y="218" fill="#34d399" font-size="9" text-anchor="middle">oh-my-pi instance #1</text>
+        <text x="365" y="236" fill="#94a3b8" font-size="8" text-anchor="middle">createAgentSession · session.prompt()</text>
+        <text x="365" y="249" fill="#94a3b8" font-size="8" text-anchor="middle">typed AgentEvents · RPC prompt/set_model/abort</text>
+        <text x="365" y="267" fill="#94a3b8" font-size="8" text-anchor="middle">computes funds: expense ratio · exit load</text>
+        <text x="365" y="280" fill="#94a3b8" font-size="8" text-anchor="middle">AUM · CAGR · SIP · compounding (REAL)</text>
+
+        <!-- A2A layer [SIMULATED] (message-bus/orange, dashed) -->
+        <rect x="270" y="360" width="180" height="46" rx="6" fill="#0f172a"/>
+        <rect x="270" y="360" width="180" height="46" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="6,4"/>
+        <text x="360" y="380" fill="#fb923c" font-size="10" font-weight="600" text-anchor="middle">A2A layer [SIMULATED]</text>
+        <text x="360" y="396" fill="#94a3b8" font-size="8" text-anchor="middle">invented glue · OPTIONAL interop</text>
+
+        <!-- IrcBus (REAL native channel) (backend/emerald, solid) -->
+        <rect x="500" y="360" width="180" height="46" rx="6" fill="#0f172a"/>
+        <rect x="500" y="360" width="180" height="46" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="590" y="380" fill="white" font-size="10" font-weight="600" text-anchor="middle">IrcBus (REAL native channel)</text>
+        <text x="590" y="396" fill="#94a3b8" font-size="8" text-anchor="middle">send · wait · inbox · registry</text>
+
+        <!-- Narrator: omp-specialist (frontend/cyan) -->
+        <rect x="250" y="477" width="220" height="78" rx="6" fill="#0f172a"/>
+        <rect x="250" y="477" width="220" height="78" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="360" y="499" fill="white" font-size="12" font-weight="600" text-anchor="middle">omp-specialist — "Narrator"</text>
+        <text x="360" y="515" fill="#22d3ee" font-size="9" text-anchor="middle">SAME framework, 2nd instance</text>
+        <text x="360" y="533" fill="#94a3b8" font-size="8" text-anchor="middle">wraps the numbers in</text>
+        <text x="360" y="546" fill="#94a3b8" font-size="8" text-anchor="middle">lecture-template prose</text>
+
+        <!-- displayed result (external) -->
+        <rect x="280" y="624" width="160" height="50" rx="6" fill="#0f172a"/>
+        <rect x="280" y="624" width="160" height="50" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="360" y="646" fill="white" font-size="11" font-weight="600" text-anchor="middle">displayed result</text>
+        <text x="360" y="662" fill="#94a3b8" font-size="9" text-anchor="middle">funds numbers + prose</text>
+
+        <!-- swarm-extension (REAL, UNUSED) (external/slate, greyed) -->
+        <rect x="730" y="180" width="220" height="92" rx="6" fill="#0f172a"/>
+        <rect x="730" y="180" width="220" height="92" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#475569" stroke-width="1.5" stroke-dasharray="4,4"/>
+        <text x="840" y="202" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="middle">swarm-extension 【UNUSED】</text>
+        <text x="840" y="218" fill="#64748b" font-size="9" text-anchor="middle">REAL multi-agent machinery</text>
+        <text x="840" y="234" fill="#64748b" font-size="8" text-anchor="middle">oh-my-pi YAML multi-agent DAG orchestrator</text>
+        <text x="840" y="250" fill="#64748b" font-size="8" text-anchor="middle">left UNUSED while A2A was</text>
+        <text x="840" y="263" fill="#64748b" font-size="8" text-anchor="middle">invented on top</text>
+
+        <!-- Course B Diffusion (cloud/amber, flagged) -->
+        <rect x="730" y="460" width="220" height="100" rx="6" fill="#0f172a"/>
+        <rect x="730" y="460" width="220" height="100" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="840" y="482" fill="white" font-size="11" font-weight="600" text-anchor="middle">Course B — Diffusion Models</text>
+        <text x="840" y="500" fill="#fbbf24" font-size="8" text-anchor="middle">VERIFIED zero-math noun-swap template</text>
+        <text x="840" y="513" fill="#94a3b8" font-size="8" text-anchor="middle">0 diffusion-math tokens</text>
+        <text x="840" y="526" fill="#94a3b8" font-size="8" text-anchor="middle">contributes only</text>
+        <text x="840" y="539" fill="#94a3b8" font-size="8" text-anchor="middle">anti-pattern vocabulary</text>
+
+        <!-- denoise animation node -->
+        <rect x="730" y="600" width="220" height="48" rx="6" fill="#0f172a"/>
+        <rect x="730" y="600" width="220" height="48" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4,4"/>
+        <text x="840" y="620" fill="white" font-size="10" font-weight="600" text-anchor="middle">denoise animation</text>
+        <text x="840" y="636" fill="#fbbf24" font-size="8" text-anchor="middle">UI affordance — computes nothing</text>
+        <!-- diffusion -> denoise connector -->
+        <line x1="840" y1="560" x2="840" y2="598" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- =================================================================
+             CALLOUTS
+             ================================================================= -->
+        <!-- A2A misapplied-rule callout -->
+        <rect x="40" y="360" width="208" height="78" rx="6" fill="rgba(251, 146, 60, 0.08)" stroke="#fb923c" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="50" y="378" fill="#fb923c" font-size="8" font-weight="600">CALLOUT — why A2A is optional:</text>
+        <text x="50" y="392" fill="#94a3b8" font-size="7.5">only ONE real framework here, so the</text>
+        <text x="50" y="404" fill="#94a3b8" font-size="7.5">"&gt;1 framework ⇒ A2A mandatory" rule</text>
+        <text x="50" y="416" fill="#94a3b8" font-size="7.5">misapplies. A2A is external-interop demo,</text>
+        <text x="50" y="428" fill="#94a3b8" font-size="7.5">not a requirement.</text>
+
+        <!-- IrcBus demoted callout (right of the green IrcBus->Narrator arrow) -->
+        <rect x="600" y="414" width="180" height="44" rx="6" fill="rgba(52, 211, 153, 0.07)" stroke="#34d399" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="610" y="430" fill="#34d399" font-size="8" font-weight="600">the real native comms —</text>
+        <text x="610" y="443" fill="#94a3b8" font-size="7.5">demoted to fallback in the design</text>
+        <text x="610" y="454" fill="#94a3b8" font-size="7.5">(a known strain)</text>
+
+        <!-- =================================================================
+             LEGEND (outside / below diagram)
+             ================================================================= -->
+        <text x="60" y="730" fill="white" font-size="11" font-weight="600">Legend</text>
+
+        <rect x="60" y="744" width="16" height="10" rx="2" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1"/>
+        <text x="84" y="753" fill="#94a3b8" font-size="9">Backend (oh-my-pi #1 Quant · IrcBus REAL)</text>
+
+        <rect x="60" y="764" width="16" height="10" rx="2" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1"/>
+        <text x="84" y="773" fill="#94a3b8" font-size="9">Frontend (oh-my-pi #2 Narrator)</text>
+
+        <rect x="60" y="784" width="16" height="10" rx="2" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1" stroke-dasharray="3,2"/>
+        <text x="84" y="793" fill="#94a3b8" font-size="9">Message-bus [SIMULATED] A2A (dashed = invented)</text>
+
+        <rect x="60" y="804" width="16" height="10" rx="2" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1"/>
+        <text x="84" y="813" fill="#94a3b8" font-size="9">Cloud (Course B — Diffusion, flagged)</text>
+
+        <rect x="440" y="744" width="16" height="10" rx="2" fill="rgba(30, 41, 59, 0.5)" stroke="#475569" stroke-width="1" stroke-dasharray="4,4"/>
+        <text x="464" y="753" fill="#94a3b8" font-size="9">External / 【UNUSED】 (swarm-extension)</text>
+
+        <line x1="440" y1="769" x2="456" y2="769" stroke="#34d399" stroke-width="1.5"/>
+        <text x="464" y="773" fill="#94a3b8" font-size="9">Solid edge = REAL native path (IrcBus)</text>
+
+        <line x1="440" y1="789" x2="456" y2="789" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="5,4"/>
+        <text x="464" y="793" fill="#94a3b8" font-size="9">Dashed edge = SIMULATED / invented (A2A)</text>
+
+        <line x1="440" y1="809" x2="456" y2="809" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="3,5"/>
+        <text x="464" y="813" fill="#94a3b8" font-size="9">Dotted amber = cosmetic crossover ("x-diffusion")</text>
+      </svg>
+    </div>
+
+    <!-- Info Cards -->
+    <div class="cards">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot emerald"></div>
+          <h3>Real & grounded</h3>
+        </div>
+        <ul>
+          <li>• oh-my-pi primitives: createAgentSession</li>
+          <li>• typed AgentEvents · RPC frames</li>
+          <li>• IrcBus (send/wait/inbox/registry)</li>
+          <li>• swarm-extension (YAML multi-agent DAG)</li>
+          <li>• mutual-fund math: expense ratio, exit</li>
+          <li>&nbsp;&nbsp;load, AUM, CAGR, SIP, compounding</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot orange"></div>
+          <h3>The strain</h3>
+        </div>
+        <ul>
+          <li>• "two frameworks" = ONE oh-my-pi twice</li>
+          <li>• A2A invented as glue between the</li>
+          <li>&nbsp;&nbsp;two instances ([SIMULATED])</li>
+          <li>• real IrcBus demoted to fallback</li>
+          <li>• real swarm-extension left UNUSED</li>
+          <li>• ">1 framework ⇒ A2A" rule misapplied</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot rose"></div>
+          <h3>Verdict — STRAINED</h3>
+        </div>
+        <ul>
+          <li>• 0 fabrications (all primitives real)</li>
+          <li>• "it coheres only by conceding it</li>
+          <li>&nbsp;&nbsp;does not cohere"</li>
+          <li>• diffusion contributes nothing</li>
+          <li>&nbsp;&nbsp;computational (0 math tokens)</li>
+          <li>• "x-diffusion" crossover is cosmetic</li>
+          <li>• harness correctly did NOT rubber-stamp</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <p class="footer">
+      tree(3)·2D Game 04 • mutual-funds-x-diffusion • oh-my-pi ×2 • DELIBERATE absurd-combo stress test • verdict: STRAINED
+    </p>
+  </div>
+
+  <script>
+    async function copyAsImage(btn) {
+      const orig = btn.textContent;
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        btn.textContent = '✓ Copied!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPNG(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const link = document.createElement('a');
+        link.download = 'diagram.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPDF(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({ orientation, unit: 'px', format: [canvas.width, canvas.height], hotfixes: ['px_scaling'] });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+        pdf.save('diagram.pdf');
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Scratch — Claude Code + PI temp workspaces (never tracked)
+__files.ccg/__temp/
+__files.pi/__temp/
+
+# Render scratch
+*.work.html
+*.v[0-9]*.png
+_verify*.png
+_regress*.png
+
+# OS
+.DS_Store
+*.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>psmux Ecosystem Architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'JetBrains Mono', monospace; background: #020617; min-height: 100vh; padding: 2rem; color: white; }
+    .container { max-width: 1240px; margin: 0 auto; }
+    .header { margin-bottom: 2rem; }
+    .header-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
+    .pulse-dot { width: 12px; height: 12px; background: #22d3ee; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }
+    .subtitle { color: #94a3b8; font-size: 0.875rem; margin-left: 1.75rem; }
+    .diagram-container { background: rgba(15, 23, 42, 0.5); border-radius: 1rem; border: 1px solid #1e293b; padding: 1.5rem; overflow-x: auto; }
+    svg { width: 100%; min-width: 1000px; display: block; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 2rem; }
+    .card { background: rgba(15, 23, 42, 0.5); border-radius: 0.75rem; border: 1px solid #1e293b; padding: 1.25rem; }
+    .card-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .card-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .card-dot.cyan { background: #22d3ee; } .card-dot.emerald { background: #34d399; }
+    .card-dot.violet { background: #a78bfa; } .card-dot.amber { background: #fbbf24; }
+    .card-dot.rose { background: #fb7185; } .card-dot.orange { background: #fb923c; }
+    .card h3 { font-size: 0.875rem; font-weight: 600; }
+    .card ul { list-style: none; color: #94a3b8; font-size: 0.75rem; }
+    .card li { margin-bottom: 0.375rem; }
+    .footer { text-align: center; margin-top: 1.5rem; color: #475569; font-size: 0.75rem; }
+    .toolbar { display: flex; gap: 0.5rem; margin-left: auto; flex-shrink: 0; align-items: center; }
+    .toolbar-toggle { background: transparent; border: none; color: #475569; cursor: pointer; font-size: 1.25rem; line-height: 1; padding: 0.25rem 0.5rem; border-radius: 0.375rem; transition: color 0.2s, background 0.2s; }
+    .toolbar-toggle:hover { color: #94a3b8; background: rgba(30, 41, 59, 0.5); }
+    .toolbar-actions { display: none; gap: 0.5rem; }
+    .toolbar.expanded .toolbar-actions { display: flex; }
+    .toolbar-actions button { background: rgba(30, 41, 59, 0.8); border: 1px solid #334155; color: #94a3b8; padding: 0.375rem 0.75rem; border-radius: 0.375rem; font-family: inherit; font-size: 0.75rem; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+    .toolbar-actions button:hover { background: rgba(51, 65, 85, 0.8); color: white; border-color: #475569; }
+    @media print { body { background: #020617; padding: 1rem; } .toolbar { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>psmux Ecosystem Architecture</h1>
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button onclick="copyAsImage(this)">📋 Copy</button>
+            <button onclick="downloadPNG(this)">🖼️ PNG</button>
+            <button onclick="downloadPDF(this)">📄 PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')" title="Export options" aria-label="Export options">⋯</button>
+        </div>
+      </div>
+      <p class="subtitle">Three sibling skills · fanout builds → connector gates/injects → driver runs the event-driven per-pane loop</p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1160 1000">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+          </marker>
+          <marker id="arrowcyan" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#22d3ee" />
+          </marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        <!-- ============ TIER 1: skill lifecycle across the top ============ -->
+        <text x="40" y="60" fill="#64748b" font-size="11" font-weight="600">1 · SKILL FAMILY LIFECYCLE</text>
+
+        <!-- psmux-fanout -->
+        <rect x="40" y="80" width="300" height="90" rx="6" fill="#0f172a"/>
+        <rect x="40" y="80" width="300" height="90" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="190" y="106" fill="white" font-size="13" font-weight="700" text-anchor="middle">psmux-fanout</text>
+        <text x="190" y="126" fill="#94a3b8" font-size="9" text-anchor="middle">builds the visible pane grid (native tmux)</text>
+        <text x="190" y="140" fill="#94a3b8" font-size="9" text-anchor="middle">writes connect-manifest.json</text>
+        <text x="190" y="158" fill="#22d3ee" font-size="8" text-anchor="middle">BUILD</text>
+
+        <!-- psmux-connector -->
+        <rect x="430" y="80" width="300" height="90" rx="6" fill="#0f172a"/>
+        <rect x="430" y="80" width="300" height="90" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="580" y="106" fill="white" font-size="13" font-weight="700" text-anchor="middle">psmux-connector</text>
+        <text x="580" y="126" fill="#94a3b8" font-size="9" text-anchor="middle">injects / administers · socket gate</text>
+        <text x="580" y="140" fill="#94a3b8" font-size="9" text-anchor="middle">per-pane runspaces · ctx-limit recovery</text>
+        <text x="580" y="158" fill="#34d399" font-size="8" text-anchor="middle">GATE + INJECT (reused libs)</text>
+
+        <!-- psmux-driver -->
+        <rect x="820" y="80" width="300" height="90" rx="6" fill="#0f172a"/>
+        <rect x="820" y="80" width="300" height="90" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="970" y="106" fill="white" font-size="13" font-weight="700" text-anchor="middle">psmux-driver</text>
+        <text x="970" y="126" fill="#94a3b8" font-size="9" text-anchor="middle">event-driven multi-turn drive-loops</text>
+        <text x="970" y="140" fill="#94a3b8" font-size="9" text-anchor="middle">one ThreadJob per pane · pluggable decider</text>
+        <text x="970" y="158" fill="#a78bfa" font-size="8" text-anchor="middle">DRIVE</text>
+
+        <!-- lifecycle arrows -->
+        <line x1="340" y1="125" x2="428" y2="125" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="384" y="118" fill="#94a3b8" font-size="8" text-anchor="middle">manifest</text>
+        <line x1="730" y1="125" x2="818" y2="125" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="774" y="118" fill="#94a3b8" font-size="8" text-anchor="middle">reuses gate/inject</text>
+
+        <!-- arrow from driver down into the loop -->
+        <line x1="970" y1="170" x2="970" y2="228" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="1000" y="202" fill="#a78bfa" font-size="8">drives</text>
+
+        <!-- ============ TIER 2: the per-pane event loop (center) ============ -->
+        <text x="40" y="255" fill="#64748b" font-size="11" font-weight="600">2 · PER-PANE EVENT LOOP  (N turns · Sentinel mode)</text>
+
+        <!-- loop boundary -->
+        <rect x="40" y="270" width="1080" height="300" rx="12" fill="rgba(167, 139, 250, 0.04)" stroke="#a78bfa" stroke-width="1" stroke-dasharray="8,4"/>
+        <text x="56" y="290" fill="#a78bfa" font-size="10" font-weight="600">Invoke-PaneLoop — repeats until turn budget N (counter ends it, never the model)</text>
+
+        <!-- step 1: inject -->
+        <rect x="70" y="320" width="180" height="80" rx="6" fill="#0f172a"/>
+        <rect x="70" y="320" width="180" height="80" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="160" y="345" fill="white" font-size="11" font-weight="600" text-anchor="middle">1 · Inject</text>
+        <text x="160" y="363" fill="#94a3b8" font-size="8" text-anchor="middle">Send-PaneLiteral</text>
+        <text x="160" y="376" fill="#94a3b8" font-size="8" text-anchor="middle">send-keys -l → Enter</text>
+        <text x="160" y="392" fill="#34d399" font-size="7" text-anchor="middle">verified submit</text>
+
+        <!-- step 2: agent writes -->
+        <rect x="320" y="320" width="180" height="80" rx="6" fill="#0f172a"/>
+        <rect x="320" y="320" width="180" height="80" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="410" y="342" fill="white" font-size="11" font-weight="600" text-anchor="middle">2 · Agent writes</text>
+        <text x="410" y="360" fill="#94a3b8" font-size="8" text-anchor="middle">claude REPL, Write tool</text>
+        <text x="410" y="373" fill="#94a3b8" font-size="8" text-anchor="middle">turn-K.answer.md</text>
+        <text x="410" y="386" fill="#94a3b8" font-size="8" text-anchor="middle">turn-K.done  (sentinel)</text>
+
+        <!-- step 3: watcher fires -->
+        <rect x="570" y="320" width="180" height="80" rx="6" fill="#0f172a"/>
+        <rect x="570" y="320" width="180" height="80" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="660" y="345" fill="white" font-size="11" font-weight="600" text-anchor="middle">3 · Watcher fires</text>
+        <text x="660" y="363" fill="#94a3b8" font-size="8" text-anchor="middle">FileSystemWatcher</text>
+        <text x="660" y="376" fill="#94a3b8" font-size="8" text-anchor="middle">on *.done (OS event)</text>
+        <text x="660" y="392" fill="#fbbf24" font-size="7" text-anchor="middle">no timer · no poll</text>
+
+        <!-- step 4: decider -->
+        <rect x="840" y="320" width="200" height="80" rx="6" fill="#0f172a"/>
+        <rect x="840" y="320" width="200" height="80" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="940" y="342" fill="white" font-size="11" font-weight="600" text-anchor="middle">4 · Decider</text>
+        <text x="940" y="360" fill="#94a3b8" font-size="8" text-anchor="middle">pluggable · default GLM 5.2</text>
+        <text x="940" y="373" fill="#94a3b8" font-size="8" text-anchor="middle">pi -p · reads clean answer</text>
+        <text x="940" y="386" fill="#94a3b8" font-size="8" text-anchor="middle">→ next instruction</text>
+
+        <!-- loop step arrows -->
+        <line x1="250" y1="360" x2="318" y2="360" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowcyan)"/>
+        <line x1="500" y1="360" x2="568" y2="360" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowcyan)"/>
+        <line x1="750" y1="360" x2="838" y2="360" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowcyan)"/>
+        <text x="810" y="354" fill="#94a3b8" font-size="8" text-anchor="middle">read .md</text>
+
+        <!-- feedback arrow: decider back to inject -->
+        <path d="M 940 400 L 940 460 Q 940 480 920 480 L 180 480 Q 160 480 160 460 L 160 402" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arrowhead)"/>
+        <text x="560" y="500" fill="#a78bfa" font-size="9" text-anchor="middle">inject next instruction — repeat for N turns  (STOP substituted if early / empty)</text>
+
+        <!-- capture mode note inside loop -->
+        <rect x="70" y="516" width="470" height="34" rx="6" fill="rgba(251, 146, 60, 0.12)" stroke="#fb923c" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="86" y="530" fill="#fb923c" font-size="8" font-weight="600">Capture mode (fallback)</text>
+        <text x="86" y="542" fill="#94a3b8" font-size="8">no agent cooperation → poll capture-pane, ● bullet-delta + hash-stable</text>
+
+        <!-- ============ TIER 3: shared concurrency substrate ============ -->
+        <text x="40" y="610" fill="#64748b" font-size="11" font-weight="600">3 · SHARED CONCURRENCY SUBSTRATE  (all panes route through here)</text>
+
+        <!-- socket gate -->
+        <rect x="40" y="628" width="340" height="70" rx="6" fill="#0f172a"/>
+        <rect x="40" y="628" width="340" height="70" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="210" y="652" fill="white" font-size="11" font-weight="600" text-anchor="middle">psmux socket gate</text>
+        <text x="210" y="670" fill="#94a3b8" font-size="8" text-anchor="middle">throttled SemaphoreSlim · 10061 retry + backoff</text>
+        <text x="210" y="683" fill="#94a3b8" font-size="8" text-anchor="middle">serializes every send-keys / capture-pane call</text>
+
+        <!-- decider semaphore -->
+        <rect x="410" y="628" width="340" height="70" rx="6" fill="#0f172a"/>
+        <rect x="410" y="628" width="340" height="70" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="580" y="652" fill="white" font-size="11" font-weight="600" text-anchor="middle">decider semaphore</text>
+        <text x="580" y="670" fill="#94a3b8" font-size="8" text-anchor="middle">caps concurrent pi -p decider calls</text>
+        <text x="580" y="683" fill="#94a3b8" font-size="8" text-anchor="middle">Wait-disciplined · no double-release</text>
+
+        <!-- threadjob pool -->
+        <rect x="780" y="628" width="340" height="70" rx="6" fill="#0f172a"/>
+        <rect x="780" y="628" width="340" height="70" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="950" y="652" fill="white" font-size="11" font-weight="600" text-anchor="middle">ThreadJob pool · 1 per pane</text>
+        <text x="950" y="670" fill="#94a3b8" font-size="8" text-anchor="middle">in-process (live gate objects shared)</text>
+        <text x="950" y="683" fill="#94a3b8" font-size="8" text-anchor="middle">concurrent · isolated per-pane records</text>
+
+        <!-- ============ TIER 4: failure-handling layer ============ -->
+        <text x="40" y="740" fill="#64748b" font-size="11" font-weight="600">4 · FAILURE-HANDLING LAYER  (per turn)</text>
+        <rect x="40" y="756" width="1080" height="120" rx="12" fill="rgba(251, 113, 133, 0.04)" stroke="#fb7185" stroke-width="1" stroke-dasharray="4,4"/>
+
+        <rect x="70" y="778" width="240" height="80" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="190" y="800" fill="white" font-size="10" font-weight="600" text-anchor="middle">context-limit recovery</text>
+        <text x="190" y="817" fill="#94a3b8" font-size="8" text-anchor="middle">banner detected → /clear</text>
+        <text x="190" y="830" fill="#94a3b8" font-size="8" text-anchor="middle">re-send once (cap 1)</text>
+        <text x="190" y="847" fill="#fb7185" font-size="7" text-anchor="middle">recovered-context-limit</text>
+
+        <rect x="330" y="778" width="240" height="80" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="450" y="800" fill="white" font-size="10" font-weight="600" text-anchor="middle">watchdog re-nudge</text>
+        <text x="450" y="817" fill="#94a3b8" font-size="8" text-anchor="middle">no .done in time →</text>
+        <text x="450" y="830" fill="#94a3b8" font-size="8" text-anchor="middle">nudge once if idle; else</text>
+        <text x="450" y="847" fill="#fb7185" font-size="7" text-anchor="middle">slow-turn / watchdog-wedged</text>
+
+        <rect x="590" y="778" width="240" height="80" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="710" y="800" fill="white" font-size="10" font-weight="600" text-anchor="middle">decision-gate auto-answer</text>
+        <text x="710" y="817" fill="#94a3b8" font-size="8" text-anchor="middle">AskUserQuestion dialog →</text>
+        <text x="710" y="830" fill="#94a3b8" font-size="8" text-anchor="middle">send 1 + Enter (recommended)</text>
+        <text x="710" y="847" fill="#fb7185" font-size="7" text-anchor="middle">self-heals · resets watchdog</text>
+
+        <rect x="850" y="778" width="240" height="80" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="970" y="800" fill="white" font-size="10" font-weight="600" text-anchor="middle">process timeouts</text>
+        <text x="970" y="817" fill="#94a3b8" font-size="8" text-anchor="middle">psmux + pi bounded per call</text>
+        <text x="970" y="830" fill="#94a3b8" font-size="8" text-anchor="middle">no Wait-Job ceiling needed</text>
+        <text x="970" y="847" fill="#fb7185" font-size="7" text-anchor="middle">*-call-timeout</text>
+
+        <!-- connectors from loop/substrate to failure layer (subtle) -->
+        <line x1="580" y1="698" x2="580" y2="754" stroke="#fb7185" stroke-width="1" stroke-dasharray="3,3" marker-end="url(#arrowhead)"/>
+
+        <!-- ============ LEGEND (bottom, outside all boxes) ============ -->
+        <text x="40" y="915" fill="white" font-size="10" font-weight="600">Legend</text>
+        <rect x="40" y="928" width="16" height="10" rx="2" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1"/>
+        <text x="62" y="936" fill="#94a3b8" font-size="8">fanout / inject / agent</text>
+        <rect x="240" y="928" width="16" height="10" rx="2" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1"/>
+        <text x="262" y="936" fill="#94a3b8" font-size="8">connector / inject step</text>
+        <rect x="440" y="928" width="16" height="10" rx="2" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1"/>
+        <text x="462" y="936" fill="#94a3b8" font-size="8">driver / decider</text>
+        <rect x="620" y="928" width="16" height="10" rx="2" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1"/>
+        <text x="642" y="936" fill="#94a3b8" font-size="8">watcher / OS event</text>
+        <rect x="800" y="928" width="16" height="10" rx="2" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1"/>
+        <text x="822" y="936" fill="#94a3b8" font-size="8">concurrency gate</text>
+        <rect x="980" y="928" width="16" height="10" rx="2" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1"/>
+        <text x="1002" y="936" fill="#94a3b8" font-size="8">failure handling</text>
+      </svg>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-header"><div class="card-dot cyan"></div><h3>Lifecycle</h3></div>
+        <ul>
+          <li>• fanout builds the visible grid + manifest</li>
+          <li>• connector gates + injects (reused libs)</li>
+          <li>• driver runs the per-pane drive-loop</li>
+          <li>• driver depends on connector primitives</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot violet"></div><h3>Event loop (Sentinel)</h3></div>
+        <ul>
+          <li>• inject → agent writes .answer + .done</li>
+          <li>• FileSystemWatcher fires (no timer/poll)</li>
+          <li>• GLM 5.2 decider picks next instruction</li>
+          <li>• repeat N turns; counter ends the loop</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-dot rose"></div><h3>Resilience</h3></div>
+        <ul>
+          <li>• context-limit /clear recovery (cap 1)</li>
+          <li>• watchdog re-nudge · decision-gate auto-answer</li>
+          <li>• bounded psmux + pi process timeouts</li>
+          <li>• Capture mode fallback when no file writes</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="footer">psmux ecosystem · fanout + connector + driver · Windows native tmux · PowerShell 7</p>
+  </div>
+
+  <script>
+    async function copyAsImage(btn) {
+      const orig = btn.textContent;
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        btn.textContent = '✓ Copied!';
+      } catch (e) { btn.textContent = '✗ Failed'; }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+    async function downloadPNG(btn) {
+      const orig = btn.textContent; btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const link = document.createElement('a'); link.download = 'diagram.png'; link.href = canvas.toDataURL('image/png'); link.click();
+        btn.textContent = '✓ Done!';
+      } catch (e) { btn.textContent = '✗ Failed'; }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+    async function downloadPDF(btn) {
+      const orig = btn.textContent; btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({ orientation, unit: 'px', format: [canvas.width, canvas.height], hotfixes: ['px_scaling'] });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height); pdf.save('diagram.pdf');
+        btn.textContent = '✓ Done!';
+      } catch (e) { btn.textContent = '✗ Failed'; }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+  </script>
+</body>
+</html>

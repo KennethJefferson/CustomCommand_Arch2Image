@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PSMux Layout Engine Architecture Diagram</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'JetBrains Mono', monospace; background: #020617; min-height: 100vh; padding: 2rem; color: white; }
+    .container { max-width: 1240px; margin: 0 auto; }
+    .header { margin-bottom: 2rem; }
+    .header-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
+    .pulse-dot { width: 12px; height: 12px; background: #22d3ee; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }
+    .subtitle { color: #94a3b8; font-size: 0.875rem; margin-left: 1.75rem; }
+    .diagram-container { background: rgba(15, 23, 42, 0.5); border-radius: 1rem; border: 1px solid #1e293b; padding: 1.5rem; overflow-x: auto; }
+    svg { width: 100%; min-width: 1000px; display: block; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 2rem; }
+    .card { background: rgba(15, 23, 42, 0.5); border-radius: 0.75rem; border: 1px solid #1e293b; padding: 1.25rem; }
+    .card-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .card-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .card-dot.cyan { background: #22d3ee; }
+    .card-dot.emerald { background: #34d399; }
+    .card-dot.violet { background: #a78bfa; }
+    .card-dot.amber { background: #fbbf24; }
+    .card-dot.rose { background: #fb7185; }
+    .card h3 { font-size: 0.875rem; font-weight: 600; }
+    .card ul { list-style: none; color: #94a3b8; font-size: 0.75rem; }
+    .card li { margin-bottom: 0.375rem; }
+    .footer { text-align: center; margin-top: 1.5rem; color: #475569; font-size: 0.75rem; }
+    .toolbar { display: flex; gap: 0.5rem; margin-left: auto; flex-shrink: 0; align-items: center; }
+    .toolbar-toggle { background: transparent; border: none; color: #475569; cursor: pointer; font-size: 1.25rem; line-height: 1; padding: 0.25rem 0.5rem; border-radius: 0.375rem; transition: color 0.2s, background 0.2s; }
+    .toolbar-toggle:hover { color: #94a3b8; background: rgba(30, 41, 59, 0.5); }
+    .toolbar-actions { display: none; gap: 0.5rem; }
+    .toolbar.expanded .toolbar-actions { display: flex; }
+    .toolbar-actions button { background: rgba(30, 41, 59, 0.8); border: 1px solid #334155; color: #94a3b8; padding: 0.375rem 0.75rem; border-radius: 0.375rem; font-family: inherit; font-size: 0.75rem; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+    .toolbar-actions button:hover { background: rgba(51, 65, 85, 0.8); color: white; border-color: #475569; }
+    @media print { body { background: #020617; padding: 1rem; } .toolbar { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <div class="header">
+      <div class="header-row">
+        <div class="pulse-dot"></div>
+        <h1>PSMux Layout Engine — End-to-End Architecture</h1>
+        <div class="toolbar">
+          <div class="toolbar-actions">
+            <button onclick="copyAsImage(this)">📋 Copy</button>
+            <button onclick="downloadPNG(this)">🖼️ PNG</button>
+            <button onclick="downloadPDF(this)">📄 PDF</button>
+          </div>
+          <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')" title="Export options" aria-label="Export options">⋯</button>
+        </div>
+      </div>
+      <p class="subtitle">PowerShell 7.1 module · one engine, two callers · model → JSON / .ps1 / live psmux workspace</p>
+    </div>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 760">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+          </marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        <!-- ============ COLUMN TITLES ============ -->
+        <text x="95" y="60" fill="#64748b" font-size="9" font-weight="600" text-anchor="middle">CALLERS</text>
+        <text x="500" y="60" fill="#64748b" font-size="9" font-weight="600" text-anchor="middle">PSMux.Engine MODULE</text>
+        <text x="880" y="60" fill="#64748b" font-size="9" font-weight="600" text-anchor="middle">OUTPUTS / RUNTIME</text>
+
+        <!-- =========================================================
+             ARROWS (drawn first → behind boxes)
+             ========================================================= -->
+        <!-- callers -> module facade -->
+        <line x1="160" y1="160" x2="248" y2="235" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <line x1="160" y1="300" x2="248" y2="255" stroke="#22d3ee" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="196" y="195" fill="#94a3b8" font-size="8" text-anchor="middle">Import-Module</text>
+
+        <!-- facade -> Public layer -->
+        <line x1="500" y1="278" x2="500" y2="318" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="556" y="302" fill="#94a3b8" font-size="8" text-anchor="middle">dot-source</text>
+
+        <!-- Public uses Private (Encoding + Validation): two clean horizontal arrows into the Private boxes -->
+        <line x1="448" y1="384" x2="392" y2="384" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#arrowhead)"/>
+        <line x1="448" y1="430" x2="408" y2="430" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4,4"/>
+        <line x1="408" y1="430" x2="408" y2="486" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4,4"/>
+        <line x1="408" y1="486" x2="392" y2="486" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#arrowhead)"/>
+        <text x="420" y="436" fill="#fb7185" font-size="7" text-anchor="middle" transform="rotate(-90 420 436)">escape / validate</text>
+
+        <!-- Model is built/read by Public builders & live -->
+        <line x1="500" y1="582" x2="500" y2="596" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="446" y="592" fill="#94a3b8" font-size="8" text-anchor="end">build / read</text>
+
+        <!-- Public -> outputs (each Public box exits its right edge to its output) -->
+        <!-- Persistence -> .json -->
+        <line x1="630" y1="540" x2="700" y2="540" stroke="#a78bfa" stroke-width="1.5"/>
+        <line x1="700" y1="540" x2="700" y2="240" stroke="#a78bfa" stroke-width="1.5"/>
+        <line x1="700" y1="240" x2="770" y2="225" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="712" y="350" fill="#a78bfa" font-size="8" text-anchor="middle" transform="rotate(-90 712 350)">save / load</text>
+        <!-- Export -> generated .ps1 -->
+        <line x1="630" y1="432" x2="770" y2="380" stroke="#34d399" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <!-- Live -> live build -->
+        <line x1="630" y1="490" x2="770" y2="478" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- .ps1 -> live build (running the script builds it) -->
+        <line x1="830" y1="390" x2="830" y2="436" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="852" y="416" fill="#94a3b8" font-size="7" text-anchor="start">run</text>
+
+        <!-- live build -> psmux runtime -->
+        <line x1="830" y1="520" x2="830" y2="612" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <text x="838" y="568" fill="#94a3b8" font-size="7" text-anchor="start">psmux cmds</text>
+
+        <!-- snapshot: psmux runtime -> back to Model (Read-PsmuxState) -->
+        <path d="M 760 660 Q 530 712 500 668 L 500 660" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="5,5" marker-end="url(#arrowhead)"/>
+        <text x="628" y="706" fill="#a78bfa" font-size="8" text-anchor="middle">Read-PsmuxState — snapshot live session → model</text>
+
+        <!-- =========================================================
+             CALLERS (cyan = front-ends)
+             ========================================================= -->
+        <rect x="40" y="120" width="120" height="80" rx="6" fill="#0f172a"/>
+        <rect x="40" y="120" width="120" height="80" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="100" y="150" fill="white" font-size="12" font-weight="600" text-anchor="middle">Human</text>
+        <text x="100" y="168" fill="#94a3b8" font-size="9" text-anchor="middle">CLI / scripts</text>
+        <text x="100" y="186" fill="#22d3ee" font-size="8" text-anchor="middle">interactive use</text>
+
+        <rect x="40" y="260" width="120" height="80" rx="6" fill="#0f172a"/>
+        <rect x="40" y="260" width="120" height="80" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="100" y="290" fill="white" font-size="12" font-weight="600" text-anchor="middle">AI Agent</text>
+        <text x="100" y="308" fill="#94a3b8" font-size="9" text-anchor="middle">Claude, scripts</text>
+        <text x="100" y="326" fill="#22d3ee" font-size="8" text-anchor="middle">same functions</text>
+
+        <!-- =========================================================
+             MODULE FACADE (slate)
+             ========================================================= -->
+        <rect x="250" y="220" width="500" height="58" rx="6" fill="#0f172a"/>
+        <rect x="250" y="220" width="500" height="58" rx="6" fill="rgba(30, 41, 59, 0.6)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="500" y="246" fill="white" font-size="12" font-weight="700" text-anchor="middle">PSMux.Engine.psm1</text>
+        <text x="500" y="264" fill="#94a3b8" font-size="9" text-anchor="middle">dot-sources Private/ then Public/ · exports 11 public functions</text>
+
+        <!-- =========================================================
+             ENGINE BOUNDARY (the module internals)
+             ========================================================= -->
+        <rect x="232" y="300" width="536" height="360" rx="12" fill="rgba(148, 163, 184, 0.04)" stroke="#475569" stroke-width="1" stroke-dasharray="8,4"/>
+
+        <!-- PRIVATE layer (rose = internal/security-ish) -->
+        <text x="318" y="338" fill="#fb7185" font-size="9" font-weight="600" text-anchor="middle">Private/</text>
+        <rect x="248" y="350" width="140" height="70" rx="6" fill="#0f172a"/>
+        <rect x="248" y="350" width="140" height="70" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="318" y="378" fill="white" font-size="11" font-weight="600" text-anchor="middle">Encoding.ps1</text>
+        <text x="318" y="394" fill="#94a3b8" font-size="8" text-anchor="middle">send-keys escaping</text>
+        <text x="318" y="406" fill="#94a3b8" font-size="8" text-anchor="middle">-l literal · ps quoting</text>
+
+        <rect x="248" y="450" width="140" height="70" rx="6" fill="#0f172a"/>
+        <rect x="248" y="450" width="140" height="70" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="318" y="478" fill="white" font-size="11" font-weight="600" text-anchor="middle">Validation.ps1</text>
+        <text x="318" y="494" fill="#94a3b8" font-size="8" text-anchor="middle">Test-PsmuxLayout</text>
+        <text x="318" y="506" fill="#94a3b8" font-size="8" text-anchor="middle">reject bad models</text>
+
+        <!-- PUBLIC layer (emerald = the API surface) -->
+        <text x="540" y="338" fill="#34d399" font-size="9" font-weight="600" text-anchor="middle">Public/  (the API)</text>
+        <rect x="450" y="350" width="180" height="48" rx="6" fill="#0f172a"/>
+        <rect x="450" y="350" width="180" height="48" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="540" y="372" fill="white" font-size="11" font-weight="600" text-anchor="middle">Model.ps1</text>
+        <text x="540" y="388" fill="#94a3b8" font-size="8" text-anchor="middle">builders + object graph</text>
+
+        <rect x="450" y="408" width="180" height="48" rx="6" fill="#0f172a"/>
+        <rect x="450" y="408" width="180" height="48" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="540" y="430" fill="white" font-size="11" font-weight="600" text-anchor="middle">Export.ps1</text>
+        <text x="540" y="446" fill="#94a3b8" font-size="8" text-anchor="middle">model → .ps1 emitter</text>
+
+        <rect x="450" y="466" width="180" height="48" rx="6" fill="#0f172a"/>
+        <rect x="450" y="466" width="180" height="48" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="540" y="488" fill="white" font-size="11" font-weight="600" text-anchor="middle">Live.ps1</text>
+        <text x="540" y="504" fill="#94a3b8" font-size="8" text-anchor="middle">Invoke + Read-PsmuxState</text>
+
+        <rect x="450" y="524" width="180" height="48" rx="6" fill="#0f172a"/>
+        <rect x="450" y="524" width="180" height="48" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="540" y="546" fill="white" font-size="11" font-weight="600" text-anchor="middle">Persistence.ps1</text>
+        <text x="540" y="562" fill="#94a3b8" font-size="8" text-anchor="middle">JSON save / load</text>
+
+        <!-- THE LAYOUT MODEL (violet = data) -->
+        <rect x="300" y="600" width="400" height="56" rx="8" fill="#0f172a"/>
+        <rect x="300" y="600" width="400" height="56" rx="8" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="500" y="624" fill="white" font-size="11" font-weight="600" text-anchor="middle">Layout Model  (in-memory, JSON-serializable)</text>
+        <text x="500" y="642" fill="#a78bfa" font-size="9" text-anchor="middle">Session → Windows → Panes  ·  + Options  ·  + Bindings</text>
+
+        <!-- =========================================================
+             OUTPUTS / RUNTIME (right column)
+             ========================================================= -->
+        <!-- JSON file (violet) -->
+        <rect x="772" y="180" width="116" height="70" rx="6" fill="#0f172a"/>
+        <rect x="772" y="180" width="116" height="70" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="830" y="208" fill="white" font-size="11" font-weight="600" text-anchor="middle">.json file</text>
+        <text x="830" y="224" fill="#94a3b8" font-size="8" text-anchor="middle">editable model</text>
+        <text x="830" y="236" fill="#a78bfa" font-size="7" text-anchor="middle">save ↔ load round-trip</text>
+
+        <!-- .ps1 generator (emerald) -->
+        <rect x="772" y="320" width="116" height="70" rx="6" fill="#0f172a"/>
+        <rect x="772" y="320" width="116" height="70" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="830" y="348" fill="white" font-size="11" font-weight="600" text-anchor="middle">generated .ps1</text>
+        <text x="830" y="364" fill="#94a3b8" font-size="8" text-anchor="middle">recreates workspace</text>
+        <text x="830" y="376" fill="#34d399" font-size="7" text-anchor="middle">re-runnable</text>
+
+        <!-- live build (amber) -->
+        <rect x="772" y="436" width="116" height="84" rx="6" fill="#0f172a"/>
+        <rect x="772" y="436" width="116" height="84" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="830" y="464" fill="white" font-size="11" font-weight="600" text-anchor="middle">live build</text>
+        <text x="830" y="480" fill="#94a3b8" font-size="8" text-anchor="middle">Invoke-PsmuxLayout</text>
+        <text x="830" y="494" fill="#94a3b8" font-size="8" text-anchor="middle">one emission path</text>
+        <text x="830" y="510" fill="#fbbf24" font-size="7" text-anchor="middle">-Attach optional</text>
+
+        <!-- psmux runtime (amber, larger) -->
+        <rect x="760" y="612" width="200" height="64" rx="8" fill="#0f172a"/>
+        <rect x="760" y="612" width="200" height="64" rx="8" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="860" y="638" fill="white" font-size="12" font-weight="700" text-anchor="middle">psmux server</text>
+        <text x="860" y="656" fill="#94a3b8" font-size="9" text-anchor="middle">native Windows tmux · ConPTY</text>
+
+        <!-- =========================================================
+             LEGEND (outside boundaries, top-right area free space)
+             ========================================================= -->
+        <rect x="40" y="400" width="170" height="150" rx="8" fill="rgba(15,23,42,0.7)" stroke="#1e293b" stroke-width="1"/>
+        <text x="56" y="422" fill="white" font-size="10" font-weight="600">Legend</text>
+        <rect x="56" y="432" width="16" height="10" rx="2" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1"/>
+        <text x="80" y="441" fill="#94a3b8" font-size="8">Caller / front-end</text>
+        <rect x="56" y="450" width="16" height="10" rx="2" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1"/>
+        <text x="80" y="459" fill="#94a3b8" font-size="8">Public API</text>
+        <rect x="56" y="468" width="16" height="10" rx="2" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1"/>
+        <text x="80" y="477" fill="#94a3b8" font-size="8">Private helper</text>
+        <rect x="56" y="486" width="16" height="10" rx="2" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1"/>
+        <text x="80" y="495" fill="#94a3b8" font-size="8">Model / data</text>
+        <rect x="56" y="504" width="16" height="10" rx="2" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1"/>
+        <text x="80" y="513" fill="#94a3b8" font-size="8">Runtime / live</text>
+        <line x1="56" y1="528" x2="72" y2="528" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="4,4"/>
+        <text x="80" y="531" fill="#94a3b8" font-size="8">snapshot (read back)</text>
+      </svg>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot cyan"></div>
+          <h3>One engine, two callers</h3>
+        </div>
+        <ul>
+          <li>• Human (CLI/scripts) and AI agent call the same 11 functions</li>
+          <li>• No logic lives outside the module</li>
+          <li>• JSON is the human↔agent interchange format</li>
+          <li>• GUI deferred — would be a thin front-end</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot emerald"></div>
+          <h3>Model → outputs</h3>
+        </div>
+        <ul>
+          <li>• Save/load the model as JSON (full round-trip)</li>
+          <li>• Export a re-runnable .ps1 that recreates the workspace</li>
+          <li>• Invoke-PsmuxLayout builds it live (same emission path)</li>
+          <li>• Read-PsmuxState snapshots a live session back to a model</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot amber"></div>
+          <h3>psmux runtime</h3>
+        </div>
+        <ul>
+          <li>• Targets psmux (native Windows tmux 3.3.6, ConPTY)</li>
+          <li>• Engine emits documented psmux commands — no scraping</li>
+          <li>• Pane/window ids captured, never guessed</li>
+          <li>• send-keys -l keeps $, quotes, ; intact in panes</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="footer">
+      PSMux Layout Engine v0.1.0 • PowerShell 7.1 • 58 passing Pester tests • ccg_app_powershell_PSMuxLayoutEngine
+    </p>
+  </div>
+
+  <script>
+    async function copyAsImage(btn) {
+      const orig = btn.textContent;
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        btn.textContent = '✓ Copied!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPNG(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const link = document.createElement('a');
+        link.download = 'diagram.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+
+    async function downloadPDF(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '⏳ ...';
+      try {
+        const el = document.getElementById('report-container');
+        const r = el.getBoundingClientRect();
+        const pad = 32;
+        const canvas = await html2canvas(document.body, { backgroundColor: '#020617', scale: 2, useCORS: true, ignoreElements: (e) => e.classList && e.classList.contains('toolbar'), x: r.left + window.scrollX - pad, y: r.top + window.scrollY - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const orientation = canvas.width > canvas.height ? 'landscape' : 'portrait';
+        const pdf = new jsPDF({ orientation, unit: 'px', format: [canvas.width, canvas.height], hotfixes: ['px_scaling'] });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+        pdf.save('diagram.pdf');
+        btn.textContent = '✓ Done!';
+      } catch (e) {
+        btn.textContent = '✗ Failed';
+      }
+      setTimeout(() => btn.textContent = orig, 2000);
+    }
+  </script>
+</body>
+</html>
